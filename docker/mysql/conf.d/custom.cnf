@@ -1,0 +1,13 @@
+#
+# MySQL / MariaDB server defaults aligned with Laravel utf8mb4 recommendations.
+#
+[mysqld]
+character-set-server = utf8mb4
+collation-server = utf8mb4_unicode_ci
+
+# Reasonable defaults for local dev; tune for production workload separately.
+max_connections = 200
+innodb_buffer_pool_size = 256M
+
+[mysql]
+default-character-set = utf8mb4

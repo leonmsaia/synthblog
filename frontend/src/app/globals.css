@@ -1,0 +1,352 @@
+@import "tailwindcss";
+
+/*
+ * Paleta retro con contraste base seguro. Los temas photolog solo inyectan
+ * colores ya pasados por `retro-color-contrast` + `photologThemeDocumentPayload`.
+ */
+:root {
+  /* Ancho del bloque de contenido (feed, nav, photolog); fondos tiled siguen en html/body. */
+  --photolog-content-width: 980px;
+
+  --retro-text-primary: #000000;
+  --retro-text-secondary: #444444;
+  --retro-page-text-primary: var(--retro-text-primary);
+  --retro-page-text-secondary: var(--retro-text-secondary);
+  --retro-link: #0000ff;
+  --retro-link-hover: #0000ff;
+  --retro-panel-bg: #dcdcdc;
+  --retro-bg-main: #e5e5e5;
+
+  /* Compat: alias históricos → primario/secundario */
+  --retro-text: var(--retro-text-primary);
+  --retro-muted: var(--retro-text-secondary);
+  --retro-bg: var(--retro-bg-main);
+  --retro-border: #444444;
+  --retro-border-light: var(--retro-border);
+  --retro-header-bg: #222222;
+  --retro-box-header-bg: var(--retro-header-bg);
+  --retro-box-header-fg: #e8e8e8;
+  --retro-box-body-bg: var(--retro-panel-bg);
+  --retro-box-body-fg: var(--retro-text-primary);
+
+  --bg-color: var(--retro-bg-main);
+  --text-color: var(--retro-page-text-primary);
+  --panel-color: var(--retro-panel-bg);
+  --retro-page: var(--retro-bg-main);
+  --retro-panel: var(--retro-panel-bg);
+  --retro-nav: var(--retro-panel-bg);
+  --retro-panel-deep: #d0d0d0;
+  --retro-photo-well: #000000;
+  --retro-well-fg: #e5e5e5;
+  --retro-well-fg-muted: #b8b8b8;
+  /* Texto sobre paneles claros: solo primario/secundario */
+  --retro-caption: var(--retro-text-primary);
+  --retro-caption-dim: var(--retro-text-secondary);
+  --retro-radius: 0px;
+  --font-retro: Verdana, Arial, Helvetica, sans-serif;
+}
+
+@theme inline {
+  --font-sans: var(--font-retro);
+}
+
+html {
+  min-height: 100%;
+  font-size: 14px;
+  background-color: var(--retro-bg-main);
+  color: var(--retro-page-text-primary);
+}
+
+body {
+  min-height: 100%;
+  margin: 0;
+  background-color: var(--retro-bg-main);
+  color: var(--retro-page-text-primary);
+  font-family: var(--font-retro);
+  font-size: 100%;
+  line-height: 1.25;
+}
+
+/* Contenedor centrado alineado con --photolog-content-width (evita max-width fijos sueltos). */
+.photolog-page-container {
+  width: min(100%, var(--photolog-content-width));
+  max-width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+  box-sizing: border-box;
+}
+
+/* Escala base (html): el cuerpo hereda; micro-textos siguen pudiendo usar text-[10px] etc. */
+html.photolog-font-xs {
+  font-size: 10px;
+}
+html.photolog-font-sm {
+  font-size: 12px;
+}
+html.photolog-font-md {
+  font-size: 14px;
+}
+html.photolog-font-lg {
+  font-size: 16px;
+}
+
+/* Tema photolog activo: variables en `<html>`; texto de página = --retro-page-text-* */
+html[data-photolog-theme="active"] {
+  min-height: 100%;
+  background-color: var(--retro-bg-main);
+  color: var(--retro-page-text-primary);
+}
+
+html[data-photolog-theme="active"] body {
+  background-color: transparent;
+  color: var(--retro-page-text-primary);
+}
+
+/* Narrow screens: avoid horizontal scroll from tiled backgrounds / wide chrome */
+@media (max-width: 639px) {
+  html[data-photolog-theme="active"],
+  html[data-photolog-theme="active"] body {
+    overflow-x: hidden;
+  }
+}
+
+/* Fotolog clásico: Arial/Helvetica; tamaño = clases .photolog-font-* en html (rutas `/[username]/*`). */
+html[data-photolog-typography] {
+  --font-retro: Arial, Helvetica, sans-serif;
+  --font-sans: Arial, Helvetica, sans-serif;
+}
+html[data-photolog-typography] body {
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: inherit;
+  line-height: 1.12;
+}
+
+/* Classic link styling */
+a {
+  color: var(--retro-link);
+  text-decoration: underline;
+}
+a:hover {
+  color: var(--retro-link-hover);
+  text-decoration: underline;
+}
+a.retro-link {
+  color: var(--retro-link);
+  text-decoration: underline;
+}
+a.retro-link:hover {
+  color: var(--retro-link-hover);
+  text-decoration: underline;
+}
+
+/* Barra global — colores fijos */
+.site-nav-tier1 {
+  background-color: #000000;
+  color: #cccccc;
+  border-bottom: 1px solid #444444;
+}
+.site-nav-tier1-brand {
+  color: #cccccc;
+  text-decoration: none;
+  font-weight: bold;
+  font-size: 12px;
+  letter-spacing: 0;
+}
+.site-nav-tier1-brand:hover {
+  color: #cccccc;
+  text-decoration: underline;
+}
+.site-nav-tier1-sub {
+  color: #888888;
+  font-weight: normal;
+}
+.site-nav-tier1-search {
+  box-sizing: border-box;
+  height: 18px;
+  border: 1px solid #444444;
+  background-color: #111111;
+  color: #cccccc;
+  font-size: 12px;
+  line-height: 1;
+  padding: 0 6px;
+  vertical-align: middle;
+}
+.site-nav-tier1-search::placeholder {
+  color: #888888;
+  font-size: 11px;
+}
+.site-nav-tier2 {
+  background-color: #000000;
+  color: #cccccc;
+  border-bottom: 1px solid #444444;
+  font-size: 12px;
+  line-height: 1.2;
+}
+.site-nav-tier2-link {
+  color: var(--retro-link);
+  text-decoration: underline;
+  font-size: 12px;
+}
+.site-nav-tier2-link:hover {
+  color: var(--retro-link-hover);
+}
+.site-nav-tier2-sep {
+  color: #888888;
+  user-select: none;
+  padding-inline: 1px;
+  font-size: 11px;
+  line-height: 1;
+}
+
+/* Paneles retro (RetroPanel) */
+.retro-panel {
+  box-sizing: border-box;
+  border: 1px solid var(--retro-border);
+  background-color: var(--retro-box-body-bg);
+  color: var(--retro-box-body-fg);
+  border-radius: 0;
+  box-shadow: none;
+}
+.retro-panel__title {
+  background-color: var(--retro-box-header-bg);
+  color: var(--retro-box-header-fg);
+  border-bottom: 1px solid var(--retro-border);
+  padding: 5px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+}
+.retro-panel__title a {
+  font-size: inherit;
+  letter-spacing: inherit;
+}
+.retro-panel__body {
+  background-color: var(--retro-box-body-bg);
+  color: var(--retro-box-body-fg);
+  padding: 6px 8px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+/* Caparazón superior del photolog (FotologTemplate) */
+.retro-fotolog-chrome {
+  box-sizing: border-box;
+  margin-bottom: 4px;
+  overflow: hidden;
+  border: 1px solid var(--retro-border);
+  background-color: var(--retro-box-body-bg);
+  color: var(--retro-box-body-fg);
+  border-radius: 0;
+  box-shadow: none;
+}
+.retro-fotolog-chrome__row {
+  border-bottom: 1px solid var(--retro-border);
+  background-color: var(--retro-box-body-bg);
+  color: var(--retro-box-body-fg);
+  padding: 6px 8px;
+}
+.retro-fotolog-chrome__row:last-child {
+  border-bottom-width: 0;
+}
+.retro-fotolog-chrome__row--title {
+  background-color: var(--retro-box-header-bg);
+  color: var(--retro-box-header-fg);
+  border-bottom: 1px solid var(--retro-border);
+  text-align: center;
+  padding: 8px;
+  font-weight: 700;
+}
+.retro-fotolog-chrome__row--title h1 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: inherit;
+}
+.retro-fotolog-chrome__row--title .retro-fotolog-chrome__tagline {
+  margin: 4px 0 0;
+}
+
+/* Guestbook embebido bajo la foto (fondo oscuro, texto claro fijo) */
+.retro-guestbook-dark {
+  box-sizing: border-box;
+  border: 1px solid var(--retro-border);
+  background-color: var(--retro-photo-well);
+  color: var(--retro-well-fg);
+  border-radius: 0;
+  box-shadow: none;
+}
+.retro-guestbook-dark__head {
+  border-bottom: 1px solid var(--retro-border);
+  background-color: #1a1a1a;
+  padding: 5px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1.25;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--retro-well-fg);
+}
+.retro-guestbook-dark__body {
+  background-color: var(--retro-photo-well);
+  color: var(--retro-well-fg);
+  padding: 6px 8px;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+/* --- Retro UX Pack (photolog: fondos glitter, blink, marquesina, ASCII) --- */
+
+@keyframes retro-glitter-move {
+  0% {
+    background-position: 0 0;
+  }
+  100% {
+    background-position: 100px 100px;
+  }
+}
+
+.retro-photolog-glitter {
+  background-repeat: repeat;
+  animation: retro-glitter-move 2s linear infinite;
+}
+
+@keyframes retro-blink {
+  to {
+    visibility: hidden;
+  }
+}
+
+.retro-blink-text {
+  animation: retro-blink 1s steps(2, start) infinite;
+}
+
+@keyframes retro-marquee-loop {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.retro-marquee__track {
+  animation: retro-marquee-loop 10s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .retro-photolog-glitter {
+    animation: none !important;
+  }
+
+  .retro-blink-text {
+    animation: none !important;
+    visibility: visible !important;
+  }
+
+  .retro-marquee__track {
+    animation: none !important;
+    transform: none !important;
+  }
+}

@@ -1,0 +1,249 @@
+#
+# Synthblog — local development stack (Fotolog-inspired skeleton).
+#
+# Services: Laravel 13 API (PHP-FPM), Next.js 16, Nginx edge, MySQL, MongoDB, Redis, MinIO, Mailpit.
+#
+# Quick start:
+#   1. cp .env.example .env   (variables de puertos, DB, MinIO, etc.)
+#   2. docker compose build
+#   3. docker compose up -d
+#   4. docker compose exec backend php artisan migrate
+#   backend/.env se puede generar solo con el entrypoint (copia desde backend/.env.example).
+#
+# URLs (defaults):
+#   - App (Next + API via Nginx): http://localhost:8080
+#   - Next.js dev server direct:   http://localhost:3000
+#   - Mailpit UI:                  http://localhost:8025
+#   - MinIO Console:               http://localhost:9001
+#
+
+name: synthblog
+
+services:
+  nginx:
+    image: nginx:1.27-alpine
+    ports:
+      - "${APP_PORT:-8080}:80"
+    volumes:
+      - ./docker/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./backend/public:/var/www/html/public:ro
+      # Same tree as backend container so /storage/* maps to files under storage/app/public (symlink
+      # public/storage is not enough here because only `public` was mounted above).
+      - ./backend/storage/app/public:/var/www/html/storage/app/public:ro
+    depends_on:
+      - backend
+      - frontend
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: development
+    environment:
+      APP_NAME: Synthblog
+      APP_ENV: local
+      APP_DEBUG: "true"
+      APP_URL: ${APP_PUBLIC_SCHEME:-http}://${APP_PUBLIC_HOST:-localhost}:${APP_PORT:-8080}
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_DATABASE: ${MYSQL_DATABASE:-synthblog}
+      DB_USERNAME: ${MYSQL_USER:-synthblog}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-synthblog}
+      MONGODB_URI: mongodb://mongodb:27017
+      MONGODB_DATABASE: ${MONGODB_DATABASE:-synthblog_history}
+      REDIS_CLIENT: phpredis
+      REDIS_HOST: redis
+      REDIS_PASSWORD: null
+      REDIS_PORT: 6379
+      CACHE_STORE: redis
+      SESSION_DRIVER: redis
+      QUEUE_CONNECTION: redis
+      MAIL_MAILER: smtp
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
+      MAIL_USERNAME: null
+      MAIL_PASSWORD: null
+      MAIL_ENCRYPTION: null
+      MAIL_FROM_ADDRESS: dev@synthblog.local
+      MAIL_FROM_NAME: Synthblog
+      FILESYSTEM_DISK: public
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-synthblog_minio}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-synthblog_minio_secret}
+      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-us-east-1}
+      AWS_BUCKET: ${AWS_BUCKET:-synthblog}
+      AWS_URL: ${AWS_URL:-${APP_PUBLIC_SCHEME:-http}://${APP_PUBLIC_HOST:-localhost}:${MINIO_PORT:-9000}/${AWS_BUCKET:-synthblog}}
+      AWS_ENDPOINT: http://minio:9000
+      AWS_USE_PATH_STYLE_ENDPOINT: "true"
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-*}
+      SYNTHBLOG_BFF_SECRET: ${SYNTHBLOG_BFF_SECRET:-dev-bff-secret-change-me}
+      TURNSTILE_ENABLED: ${TURNSTILE_ENABLED:-false}
+      TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:-}
+    volumes:
+      - ./backend:/var/www/html
+    depends_on:
+      mysql:
+        condition: service_healthy
+      mongodb:
+        condition: service_started
+      redis:
+        condition: service_started
+      minio-init:
+        condition: service_completed_successfully
+      mailpit:
+        condition: service_started
+
+  queue:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: development
+    command: php artisan queue:work redis --sleep=3 --tries=3 --max-time=3600 -v
+    environment:
+      APP_NAME: Synthblog
+      APP_ENV: local
+      APP_DEBUG: "true"
+      APP_URL: ${APP_PUBLIC_SCHEME:-http}://${APP_PUBLIC_HOST:-localhost}:${APP_PORT:-8080}
+      DB_CONNECTION: mysql
+      DB_HOST: mysql
+      DB_PORT: 3306
+      DB_DATABASE: ${MYSQL_DATABASE:-synthblog}
+      DB_USERNAME: ${MYSQL_USER:-synthblog}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-synthblog}
+      MONGODB_URI: mongodb://mongodb:27017
+      MONGODB_DATABASE: ${MONGODB_DATABASE:-synthblog_history}
+      REDIS_CLIENT: phpredis
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      CACHE_STORE: redis
+      SESSION_DRIVER: redis
+      QUEUE_CONNECTION: redis
+      FILESYSTEM_DISK: public
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-synthblog_minio}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-synthblog_minio_secret}
+      AWS_DEFAULT_REGION: ${AWS_DEFAULT_REGION:-us-east-1}
+      AWS_BUCKET: ${AWS_BUCKET:-synthblog}
+      AWS_URL: ${AWS_URL:-${APP_PUBLIC_SCHEME:-http}://${APP_PUBLIC_HOST:-localhost}:${MINIO_PORT:-9000}/${AWS_BUCKET:-synthblog}}
+      AWS_ENDPOINT: http://minio:9000
+      AWS_USE_PATH_STYLE_ENDPOINT: "true"
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
+      MAIL_MAILER: smtp
+      MAIL_HOST: mailpit
+      MAIL_PORT: 1025
+    volumes:
+      - ./backend:/var/www/html
+    depends_on:
+      backend:
+        condition: service_started
+      redis:
+        condition: service_started
+      mysql:
+        condition: service_started
+      minio-init:
+        condition: service_completed_successfully
+  frontend:
+    image: node:22-alpine
+    working_dir: /app
+    command: sh -c "npm install && npm run dev -- --hostname 0.0.0.0 --port 3000"
+    ports:
+      - "${FRONTEND_PUBLISH_PORT:-3000}:3000"
+    environment:
+      NEXT_TELEMETRY_DISABLED: "1"
+      #
+      # 🔴 SERVER-SIDE (Next.js dentro del contenedor)
+      # Usa la red interna Docker → nginx → Laravel
+      #
+      API_BASE_URL: http://nginx/api
+      #
+      # 🌐 CLIENT-SIDE (browser)
+      # Usa el host (tu máquina) → nginx → Laravel
+      #
+      NEXT_PUBLIC_API_URL: ${APP_PUBLIC_SCHEME:-http}://${APP_PUBLIC_HOST:-localhost}:${APP_PORT:-8080}/api
+      NEXT_PUBLIC_TURNSTILE_SITE_KEY: ${NEXT_PUBLIC_TURNSTILE_SITE_KEY:-}
+      SYNTHBLOG_BFF_SECRET: ${SYNTHBLOG_BFF_SECRET:-dev-bff-secret-change-me}
+
+    volumes:
+      - ./frontend:/app
+      - frontend_node_modules:/app/node_modules
+    depends_on:
+      - backend
+
+  mysql:
+    image: mysql:8.4
+    ports:
+      - "${MYSQL_PORT:-33060}:3306"
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-synthblog}
+      MYSQL_USER: ${MYSQL_USER:-synthblog}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-synthblog}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./docker/mysql/conf.d:/etc/mysql/conf.d:ro
+      - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${MYSQL_ROOT_PASSWORD:-root}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  mongodb:
+    image: mongo:7
+    ports:
+      - "${MONGODB_PORT:-27017}:27017"
+    environment:
+      MONGO_INITDB_DATABASE: ${MONGODB_DATABASE:-synthblog_history}
+    volumes:
+      - mongodb_data:/data/db
+      - ./docker/mongodb/init:/docker-entrypoint-initdb.d:ro
+
+  redis:
+    image: redis:7-alpine
+    command: redis-server /usr/local/etc/redis/redis.conf
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - ./docker/redis/redis.conf:/usr/local/etc/redis/redis.conf:ro
+      - redis_data:/data
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    ports:
+      - "${MINIO_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-synthblog_minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-synthblog_minio_secret}
+    volumes:
+      - minio_data:/data
+
+  # One-shot: creates AWS_BUCKET in MinIO (same default as backend) so Laravel s3 disk works without manual UI steps.
+  minio-init:
+    image: minio/mc:latest
+    restart: "no"
+    depends_on:
+      minio:
+        condition: service_started
+    entrypoint: ["/bin/sh", "/scripts/ensure-bucket.sh"]
+    volumes:
+      - ./docker/minio/ensure-bucket.sh:/scripts/ensure-bucket.sh:ro
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-synthblog_minio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-synthblog_minio_secret}
+      MINIO_BUCKET: ${AWS_BUCKET:-synthblog}
+      MINIO_ENDPOINT: http://minio:9000
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "${MAILPIT_UI_PORT:-8025}:8025"
+
+volumes:
+  mysql_data:
+  mongodb_data:
+  redis_data:
+  minio_data:
+  frontend_node_modules:

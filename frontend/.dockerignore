@@ -1,0 +1,12 @@
+#
+# Reduce Docker build context size for the Next.js production image.
+#
+.git
+.github
+.next
+node_modules
+npm-debug.log*
+.env
+.env.*
+!.env.example
+README.md
